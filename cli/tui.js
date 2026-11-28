@@ -86,15 +86,21 @@ const tilde = (p) => (p && p.startsWith(home + path.sep) ? '~' + p.slice(home.le
 
 /* ───────────────────────── path parsing (drag & drop, paste, typing) ───────────────────────── */
 
-function expandHome(p) { return p === '~' ? home : p.startsWith('~/') ? path.join(home, p.slice(2)) : p; }
-function fromUrl(p) { if (!p.startsWith('file://')) return p; try { return decodeURIComponent(new URL(p).pathname); } catch { return p; } }
-/** Shell-like tokenizer: quotes, backslash escapes ("My\ File.pdf"), file:// URLs, ~ */
-function tokenize(s) {
+const WIN = process.platform === 'win32';
+function expandHome(p) { return p === '~' ? home : p.startsWith('~/') || (WIN && p.startsWith('~\\')) ? path.join(home, p.slice(2)) : p; }
+function fromUrl(p) {
+  if (!p.startsWith('file://')) return p;
+  try { const u = new URL(p); return WIN ? require('url').fileURLToPath(u) : decodeURIComponent(u.pathname); } catch { return p; }
+}
+/** Shell-like tokenizer: quotes, backslash escapes ("My\ File.pdf"), file:// URLs, ~.
+ *  Windows: the backslash is the path separator, never an escape ("C:\Users\me\x.pdf", drag & drop
+ *  from Explorer gives "C:\My Files\x.pdf" in double quotes; PowerShell and cmd.exe do the same) */
+function tokenize(s, win = WIN) {
   const out = []; let cur = '', q = null, any = false;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
-    if (q) { if (ch === q) q = null; else if (ch === '\\' && q === '"' && i + 1 < s.length) cur += s[++i]; else cur += ch; continue; }
-    if (ch === '\\' && i + 1 < s.length) { cur += s[++i]; any = true; continue; }
+    if (q) { if (ch === q) q = null; else if (!win && ch === '\\' && q === '"' && i + 1 < s.length) cur += s[++i]; else cur += ch; continue; }
+    if (!win && ch === '\\' && i + 1 < s.length) { cur += s[++i]; any = true; continue; }
     if (ch === '"' || ch === "'") { q = ch; any = true; continue; }
     if (/\s/.test(ch)) { if (cur || any) out.push(cur); cur = ''; any = false; continue; }
     cur += ch;
@@ -114,7 +120,38 @@ function parsePaths(text) {
 
 /* ───────────────────────── native picker (macOS) ───────────────────────── */
 
+/** Windows: Explorer's "Open" dialog (several files) or the folder dialog, through PowerShell */
+function windowsPick(kind, onChild) {
+  const title = (kind === 'folder' ? t('Scegli le cartelle da analizzare') : t('Scegli i file da analizzare'));
+  const ps = `
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+if ($env:GAUNTLER_PICK -eq 'folder') {
+  $d = New-Object System.Windows.Forms.FolderBrowserDialog
+  $d.Description = $env:GAUNTLER_PICK_TITLE
+  $d.ShowNewFolderButton = $false
+  if ($d.ShowDialog($owner) -eq 'OK') { $d.SelectedPath }
+} else {
+  $d = New-Object System.Windows.Forms.OpenFileDialog
+  $d.Title = $env:GAUNTLER_PICK_TITLE
+  $d.Multiselect = $true
+  $d.Filter = '*.*|*.*'
+  if ($d.ShowDialog($owner) -eq 'OK') { $d.FileNames }
+}`;
+  return new Promise((res) => {
+    onChild(execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')],
+      { timeout: 10 * 60 * 1000, windowsHide: true, encoding: 'utf8', env: { ...process.env, GAUNTLER_PICK: kind, GAUNTLER_PICK_TITLE: title } }, (err, stdout) => {
+        if (err && err.killed) return res({ paths: [] });
+        if (err && err.code === 'ENOENT') return res({ unsupported: true, paths: [] });
+        if (err) return res({ error: String(err.message).split('\n')[0], paths: [] });
+        res({ paths: stdout.replace(/^\uFEFF/, '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean) });
+      }));
+  });
+}
+
 function nativePick(kind, onChild = () => {}) {
+  if (WIN) return windowsPick(kind, onChild);
   if (process.platform !== 'darwin') return Promise.resolve({ unsupported: true, paths: [] });
   const prompt = (kind === 'folder' ? t('Scegli le cartelle da analizzare') : t('Scegli i file da analizzare')).replace(/["\\]/g, '');
   const what = kind === 'folder' ? `choose folder with prompt "${prompt}"` : `choose file with prompt "${prompt}"`;
@@ -381,7 +418,7 @@ class Tui {
     this.picker = null;
     this.picking = false;
     if (this.restored) return;
-    if (r.unsupported) { this.note(t('Il selettore grafico è disponibile solo su macOS: digita il percorso e premi Invio'), 'warn'); return; }
+    if (r.unsupported) { this.note(t('Il selettore grafico è disponibile solo su macOS e Windows: digita il percorso e premi Invio'), 'warn'); return; }
     if (r.error) { this.note(t('Impossibile aprire il selettore: {msg}', { msg: r.error }), 'err'); return; }
     if (!r.paths.length) { this.note(t('Selezione annullata')); return; }
     this.add(r.paths, id === 'folder' ? 'Cartella scelta' : 'File scelto');

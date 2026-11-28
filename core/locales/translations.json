@@ -15040,5 +15040,35 @@
   "→ factura.safe.docx",
   "→ facture.safe.docx",
   "→ rechnung.safe.docx"
+ ],
+ "Autocompletamento per la shell (bash / zsh / PowerShell)": [
+  "Shell autocompletion (bash / zsh / PowerShell)",
+  "Autocompletado para la shell (bash / zsh / PowerShell)",
+  "Autocomplétion pour le shell (bash / zsh / PowerShell)",
+  "Autovervollständigung für die Shell (bash / zsh / PowerShell)"
+ ],
+ "Il selettore grafico è disponibile solo su macOS e Windows: digita il percorso e premi Invio": [
+  "The graphical picker is only available on macOS and Windows: type the path and press Enter",
+  "El selector gráfico solo está disponible en macOS y Windows: escribe la ruta y pulsa Intro",
+  "Le sélecteur graphique n'est disponible que sur macOS et Windows : tapez le chemin et appuyez sur Entrée",
+  "Die grafische Auswahl gibt es nur unter macOS und Windows: Pfad eingeben und Eingabetaste drücken"
+ ],
+ "Installa il comando \"gauntler\" in PowerShell e nel Prompt dei comandi": [
+  "Installs the \"gauntler\" command in PowerShell and the Command Prompt",
+  "Instala el comando \"gauntler\" en PowerShell y en el Símbolo del sistema",
+  "Installe la commande « gauntler » dans PowerShell et l'Invite de commandes",
+  "Installiert den Befehl „gauntler“ in PowerShell und in der Eingabeaufforderung"
+ ],
+ "Crea il comando \"gauntler\" (gauntler.cmd in %LOCALAPPDATA%\\Gauntler\\bin, aggiunta al PATH dell'utente:\nnessun permesso di amministratore), utilizzabile da PowerShell e dal Prompt dei comandi, e installa\ni componenti che mancano: ClamAV con le firme antivirus (salta con --skip-components).\nIl comando usa il motore incluso in Gauntler.exe, quindi funziona anche senza Node.js.": [
+  "Creates the \"gauntler\" command (gauntler.cmd in %LOCALAPPDATA%\\Gauntler\\bin, added to the user PATH:\nno administrator rights), usable from PowerShell and the Command Prompt, and installs\nthe missing components: ClamAV with the antivirus signatures (skip with --skip-components).\nThe command uses the engine included in Gauntler.exe, so it works even without Node.js.",
+  "Crea el comando \"gauntler\" (gauntler.cmd en %LOCALAPPDATA%\\Gauntler\\bin, añadido al PATH del usuario:\nsin permisos de administrador), utilizable desde PowerShell y el Símbolo del sistema, e instala\nlos componentes que faltan: ClamAV con las firmas antivirus (omitir con --skip-components).\nEl comando usa el motor incluido en Gauntler.exe, así que funciona incluso sin Node.js.",
+  "Crée la commande « gauntler » (gauntler.cmd dans %LOCALAPPDATA%\\Gauntler\\bin, ajouté au PATH de l'utilisateur :\naucun droit d'administrateur), utilisable depuis PowerShell et l'Invite de commandes, et installe\nles composants manquants : ClamAV avec les signatures antivirus (ignorer avec --skip-components).\nLa commande utilise le moteur inclus dans Gauntler.exe, elle fonctionne donc même sans Node.js.",
+  "Erstellt den Befehl „gauntler“ (gauntler.cmd in %LOCALAPPDATA%\\Gauntler\\bin, zum Benutzer-PATH hinzugefügt:\nkeine Administratorrechte), nutzbar in PowerShell und in der Eingabeaufforderung, und installiert\ndie fehlenden Komponenten: ClamAV mit den Antivirus-Signaturen (überspringen mit --skip-components).\nDer Befehl nutzt die in Gauntler.exe enthaltene Engine und funktioniert daher auch ohne Node.js."
+ ],
+ "Prova:": [
+  "Try:",
+  "Prueba:",
+  "Essayez :",
+  "Probieren Sie:"
  ]
 }

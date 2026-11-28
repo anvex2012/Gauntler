@@ -4,14 +4,18 @@
  * Builds the files to publish in a GitHub release, in release/upload/:
  *   Gauntler-<v>-macOS-arm64.dmg     disk image (drag to Applications)
  *   Gauntler-<v>-macOS-arm64.zip     the same app, zipped
- *   Gauntler-<v>-Windows-x64.zip     portable folder with Gauntler.exe
- *   Gauntler-<v>-Linux-x64.tar.gz    portable folder with the "gauntler" launcher + install.sh
+ *   Gauntler-<v>-Windows-x64-Setup.exe   installer (Start menu + desktop shortcut, uninstaller)
+ *   Gauntler-<v>-Windows-x64.zip         portable folder with Gauntler.exe
+ *   Gauntler-<v>-Linux-x86_64.AppImage   single file: chmod +x and double-click
+ *   Gauntler-<v>-Linux-x64.tar.gz        portable folder with the "gauntler" launcher + install.sh
  *   SHA256SUMS.txt
  *
  *   npm run release:build        (on a Mac: the .dmg needs hdiutil)
  *
  * Windows and Linux are cross-packaged with @electron/packager (Electron is downloaded once and cached;
  * the Windows icon and version info are written with resedit, so Wine is not needed).
+ * The Windows installer (NSIS) and the AppImage are made from those same folders by electron-builder,
+ * which downloads its own makensis and appimagetool for macOS: still no Wine, no Linux machine.
  */
 const fs = require('fs');
 const os = require('os');
@@ -76,7 +80,8 @@ fs.mkdirSync(path.join(stage, 'build'));
 fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(stage, 'build', 'icon.png'));
 fs.copyFileSync(path.join(ROOT, 'LICENSE.txt'), path.join(stage, 'LICENSE.txt'));
 const { devDependencies, scripts, ...runtimePkg } = pkg;
-fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ ...runtimePkg, productName: 'Gauntler', dependencies: {} }, null, 2));
+// desktopName = the AppImage's .desktop file, so the window is matched to its menu entry and icon
+fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ ...runtimePkg, productName: 'Gauntler', author: 'anvex2012', desktopName: 'gauntler-app.desktop', dependencies: {} }, null, 2));
 
 // Windows icon: an .ico holding the 256×256 PNG (supported since Windows Vista)
 const png256 = path.join(WORK, 'icon-256.png');
@@ -89,6 +94,34 @@ ico.writeUInt32LE(png.length, 14); ico.writeUInt32LE(22, 18);
 const ICO = path.join(WORK, 'icon.ico');
 fs.writeFileSync(ICO, Buffer.concat([ico, png]));
 
+// Installer / AppImage from a folder already packaged above (electron-builder "prepackaged")
+async function installer(target, appDir) {
+  const { build } = require('electron-builder');
+  const ebOut = path.join(WORK, 'eb-' + target);
+  const files = await build({
+    projectDir: stage, prepackaged: appDir, x64: true, publish: 'never',
+    [target === 'nsis' ? 'win' : 'linux']: [target],
+    config: {
+      appId: 'app.gauntler.desktop', productName: 'Gauntler', copyright: '© 2026 anvex2012', electronVersion: ELECTRON_VERSION,
+      directories: { output: ebOut },
+      win: { signAndEditExecutable: false }, // Gauntler.exe already has its icon and version info (resedit, above)
+      nsis: {
+        oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
+        installerIcon: ICO, uninstallerIcon: ICO, license: path.join(ROOT, 'LICENSE.txt'),
+        createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'Gauntler',
+        artifactName: `Gauntler-${V}-Windows-x64-Setup.exe`,
+        include: path.join(ROOT, 'build', 'installer.nsh'), // uninstall also removes the "gauntler" command
+      },
+      linux: { executableName: 'gauntler-app', icon: path.join(ROOT, 'build', 'icon.png'), category: 'Utility', synopsis: 'File security analysis' },
+      // executableArgs: [] → the menu entry does not force --no-sandbox; AppRun decides (see below)
+      appImage: { artifactName: `Gauntler-${V}-Linux-x86_64.AppImage`, executableArgs: [] },
+    },
+  });
+  // Only the installer itself is published (no .blockmap / latest.yml: there is no auto-update)
+  const ext = target === 'nsis' ? '.exe' : '.AppImage';
+  for (const f of files.filter((f) => f.endsWith(ext))) fs.copyFileSync(f, path.join(OUT, path.basename(f)));
+}
+
 async function cross() {
   const { packager } = await import('@electron/packager');
   const common = { dir: stage, out: path.join(WORK, 'out'), electronVersion: ELECTRON_VERSION, appVersion: V, buildVersion: V, overwrite: true, asar: false, prune: false, quiet: true, appCopyright: '© 2026 anvex2012' };
@@ -98,7 +131,20 @@ async function cross() {
   const [winDir] = await packager({ ...common, platform: 'win32', arch: 'x64', name: 'Gauntler', icon: ICO, win32metadata: { CompanyName: 'anvex2012', ProductName: 'Gauntler', FileDescription: 'Gauntler - file security analysis', OriginalFilename: 'Gauntler.exe' } });
   const winName = `Gauntler-${V}-Windows-x64`;
   fs.renameSync(winDir, path.join(WORK, winName));
+  step('Windows installer (NSIS)'); // before the zip's README is added: it is about the portable folder
+  await installer('nsis', path.join(WORK, winName));
   fs.copyFileSync(path.join(ROOT, 'LICENSE.txt'), path.join(WORK, winName, 'LICENSE.txt'));
+  // Terminal command of the portable folder (PowerShell and Command Prompt): the CLI on Gauntler.exe's runtime
+  fs.writeFileSync(path.join(WORK, winName, 'gauntler.cmd'), [
+    '@echo off',
+    'rem Created by anvex2012 - Gauntler from the terminal (PowerShell or Command Prompt), no Node.js needed',
+    'rem   .\\gauntler.cmd <file>               analyzes a file',
+    'rem   .\\gauntler.cmd install-command      adds "gauntler" to the PATH (then: gauntler, from any folder)',
+    'setlocal',
+    'set "ELECTRON_RUN_AS_NODE=1"',
+    '"%~dp0Gauntler.exe" "%~dp0resources\\app\\cli\\gauntler.js" %* & goto :eof',
+    '',
+  ].join('\r\n'));
   fs.writeFileSync(path.join(WORK, winName, 'README.txt'), [
     'Gauntler ' + V + ' for Windows - Created by anvex2012',
     '',
@@ -108,8 +154,12 @@ async function cross() {
     '3. Drag files or folders into the window, or use the "Choose files" / "Choose folder" buttons.',
     '   On first launch Gauntler asks for the language (Italian, English, Spanish, French, German).',
     '',
-    'Terminal use (optional, requires Node.js): download the source code from GitHub and run',
-    '   node cli\\gauntler.js <file>',
+    'Terminal (PowerShell or Command Prompt, Node.js not needed):',
+    '   The "gauntler" command is installed by itself the first time Gauntler.exe is opened.',
+    '   Then open a NEW terminal window and type:   gauntler            (interactive interface)',
+    '                                               gauntler <file>     (analysis)',
+    '   Without opening the app: in this folder run  .\\gauntler.cmd install-command',
+    '   Or use it directly from this folder:         .\\gauntler.cmd <file>',
     '',
     'Full instructions: https://github.com/anvex2012/Gauntler/blob/main/INSTRUCTIONS.md',
     '',
@@ -122,6 +172,10 @@ async function cross() {
   const linName = `Gauntler-${V}-Linux-x64`;
   const L = path.join(WORK, linName);
   fs.renameSync(linDir, L);
+  // Before the tar.gz's launcher and install.sh are added. The AppImage's AppRun adds --no-sandbox
+  // by itself only where unprivileged user namespaces are unavailable
+  step('Linux AppImage');
+  await installer('AppImage', L);
   fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(L, 'gauntler.png'));
   fs.copyFileSync(path.join(ROOT, 'LICENSE.txt'), path.join(L, 'LICENSE.txt'));
   // Launcher: uses Chromium's sandbox when chrome-sandbox is set up (root + setuid), otherwise starts without it

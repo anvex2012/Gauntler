@@ -23,6 +23,58 @@ const ALIASES = { lingua: 'language', lang: 'language', languages: 'language', i
 
 function version() { return require('../core').VERSION; }
 
+/**
+ * Windows, CLI run by Gauntler.exe (ELECTRON_RUN_AS_NODE): Electron is a GUI program, so it is attached
+ * to the terminal for output but receives no keyboard handle. The console input is opened directly
+ * (CONIN$), so the interactive interface works in PowerShell and in the Command Prompt too.
+ * Nothing changes when stdin is a pipe or a file (type x.ps1 | gauntler -).
+ */
+function windowsConsoleStdin() {
+  if (process.platform !== 'win32' || !process.versions.electron) return;
+  try { fs.fstatSync(0); return; } catch { /* no usable stdin handle */ }
+  try {
+    const tty = require('tty');
+    const fd = fs.openSync('\\\\.\\CONIN$', 'r+');
+    if (!tty.isatty(fd)) { fs.closeSync(fd); return; }
+    const stream = new tty.ReadStream(fd);
+    Object.defineProperty(process, 'stdin', { configurable: true, enumerable: true, get: () => stream });
+  } catch { /* no console: non-interactive use only */ }
+}
+
+/**
+ * Windows: PowerShell and the Command Prompt pass "~\\Downloads" and "*.pdf" to programs as they are
+ * (unlike bash/zsh). Expanded here: ~ → home folder; * and ? in the last part of a path that does not
+ * exist → matching files. Options (-x "*.log") and their values are not touched.
+ */
+function windowsExpand(argv) {
+  if (process.platform !== 'win32') return argv;
+  const os = require('os');
+  const path = require('path');
+  const { globToRe } = require('../core/glob');
+  // Options followed by a value (-x "*.log", --out report.html): the value is never treated as a wildcard
+  const withValue = new Set(['--lang']);
+  for (const [k, v] of Object.entries(scan.SPEC)) if (v.type !== 'bool') { withValue.add('--' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())); if (v.alias) withValue.add('-' + v.alias); }
+  const out = [];
+  let rest = false;
+  for (let i = 0; i < argv.length; i++) {
+    let a = argv[i];
+    if (a === '--') rest = true;
+    if (a === '~' || /^~[\\/]/.test(a)) a = path.join(os.homedir(), a.slice(1));
+    if (!rest && (a.startsWith('-') || withValue.has(argv[i - 1]))) { out.push(a); continue; }
+    if (/[*?]/.test(a) && !fs.existsSync(a)) {
+      const dir = path.dirname(a), base = path.basename(a);
+      if (!/[*?]/.test(dir)) {
+        const re = globToRe(base);
+        let hits = [];
+        try { hits = fs.readdirSync(dir).filter((f) => re.test(f)).sort().map((f) => (dir === '.' && !/^\.[\\/]/.test(a) ? f : path.join(dir, f))); } catch { /* missing folder */ }
+        if (hits.length) { out.push(...hits); continue; }
+      }
+    }
+    out.push(a);
+  }
+  return out;
+}
+
 function mainHelp() {
   const w = Math.max(...Object.keys(COMMANDS).map((k) => k.length));
   return `
@@ -35,7 +87,7 @@ ${c.bold(t('Uso'))}
 
 ${c.bold(t('Comandi'))}
 ${Object.entries(COMMANDS).map(([k, v]) => `  ${c.cyan(k.padEnd(w))}  ${v.summary}`).join('\n')}
-  ${c.cyan('completion'.padEnd(w))}  ${t('Autocompletamento per la shell (bash / zsh)')}
+  ${c.cyan('completion'.padEnd(w))}  ${t('Autocompletamento per la shell (bash / zsh / PowerShell)')}
 
 ${c.bold(t('Opzioni globali'))}
   -h, --help        ${t('Aiuto (anche: gauntler <comando> --help)')}
@@ -64,6 +116,23 @@ ${c.bold(t('Esempi'))}
 function completion(shell) {
   const cmds = [...Object.keys(COMMANDS), 'completion'].join(' ');
   const opts = Object.keys(scan.SPEC).map((k) => '--' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())).join(' ');
+  if (shell === 'powershell' || shell === 'pwsh' || shell === 'ps') {
+    const list = (s) => s.split(' ').map((x) => `'${x}'`).join(', ');
+    return `# PowerShell: aggiungi al profilo ($PROFILE) →  gauntler completion powershell | Out-String | Invoke-Expression
+Register-ArgumentCompleter -Native -CommandName gauntler, gauntler.cmd -ScriptBlock {
+  param($wordToComplete, $commandAst, $cursorPosition)
+  $words = @($commandAst.CommandElements | ForEach-Object { $_.ToString() })
+  $sub = @{ quarantine = @(${list('list add restore delete')}); config = @(${list('list get set unset add remove path')}); rules = @(${list('analyzers signatures tokens secrets yara')}); language = @(${list('it en es fr de')}); completion = @(${list('powershell bash zsh')}) }
+  $pos = if ($wordToComplete) { $words.Count - 1 } else { $words.Count }
+  if ($wordToComplete -like '-*') { $cands = @(${list(opts)}) }
+  elseif ($pos -le 1) { $cands = @(${list(cmds)}) }
+  elseif ($pos -eq 2 -and $sub.ContainsKey($words[1])) { $cands = $sub[$words[1]] }
+  else { return }
+  # No match: nothing is returned, so PowerShell completes file and folder names
+  $cands | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+}
+`;
+  }
   if (shell === 'zsh') {
     return `#compdef gauntler
 _gauntler() {
@@ -97,7 +166,8 @@ complete -o filenames -F _gauntler gauntler
 }
 
 async function main() {
-  let argv = process.argv.slice(2);
+  windowsConsoleStdin();
+  let argv = windowsExpand(process.argv.slice(2));
   if (argv.includes('--no-color') || process.env.NO_COLOR) { ui.setColor(false); argv = argv.filter((x) => x !== '--no-color'); }
   if (argv.includes('--color')) { ui.setColor(true); argv = argv.filter((x) => x !== '--color'); }
   // --lang xx / --lang=xx: language for this run only
@@ -131,7 +201,7 @@ async function main() {
     return argv.length ? 0 : 2;
   }
   if (argv[0] === '--version' || argv[0] === '-V') { console.log(version()); return 0; }
-  if (argv[0] === 'completion') { process.stdout.write(completion(argv[1] || (process.env.SHELL || '').split('/').pop())); return 0; }
+  if (argv[0] === 'completion') { process.stdout.write(completion(argv[1] || (process.platform === 'win32' ? 'powershell' : (process.env.SHELL || '').split('/').pop()))); return 0; }
   if (argv[0] === '--list') argv = ['rules', 'analyzers']; // compatibility with v1
 
   let name = ALIASES[argv[0]] || argv[0];

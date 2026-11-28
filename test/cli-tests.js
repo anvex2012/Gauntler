@@ -81,6 +81,30 @@ r = run(['doctor']);
 check('doctor', r.status === 0 && /Motore Gauntler/.test(r.stdout));
 r = run(['completion', 'bash']);
 check('completion', /complete -o filenames/.test(r.stdout));
+r = run(['completion', 'powershell']);
+check('completion powershell', /Register-ArgumentCompleter -Native -CommandName gauntler, gauntler\.cmd/.test(r.stdout) && /'install-command'/.test(r.stdout), r.stdout);
+
+// Windows (PowerShell / Command Prompt), simulated on any system: launcher, ~ and wildcards, dropped paths
+{
+  const fake = path.join(work, 'fake-win32.js');
+  fs.writeFileSync(fake, `Object.defineProperty(process, 'platform', { value: 'win32' }); process.env.LOCALAPPDATA = ${JSON.stringify(path.join(work, 'LocalAppData'))};\n`);
+  const winEnv = { ...env, GAUNTLER_NO_AUTOINSTALL: '1' };
+  const node = (args) => spawnSync(process.execPath, ['-r', fake, ...args], { env: winEnv, encoding: 'utf8', cwd: work, timeout: 120000 });
+  const inst = path.join(__dirname, '..', 'cli', 'install.js');
+  const tuiJs = path.join(__dirname, '..', 'cli', 'tui.js');
+  let w = node(['-e', `const i = require(${JSON.stringify(inst)}); process.stdout.write(JSON.stringify({ dir: i.defaultDir(), cmd: i.launcherScript() }))`]);
+  let j2; try { j2 = JSON.parse(w.stdout); } catch { j2 = null; }
+  check('Windows: comando in %LOCALAPPDATA%\\Gauntler\\bin', j2 && j2.dir.includes('LocalAppData') && /Gauntler.bin$/.test(j2.dir), w.stdout + w.stderr);
+  check('Windows: gauntler.cmd con CRLF, marcatore e fine sulla stessa riga', j2 && j2.cmd.startsWith('@echo off\r\n') && j2.cmd.includes('GAUNTLER-LAUNCHER v1') && !/[^\r]\n/.test(j2.cmd) && /%\* & goto :eof/.test(j2.cmd), j2 && j2.cmd);
+  check('Windows: gauntler.cmd cerca Gauntler.exe installato', j2 && /Programs\\Gauntler\\Gauntler\.exe/.test(j2.cmd) && /ELECTRON_RUN_AS_NODE=1/.test(j2.cmd), j2 && j2.cmd);
+  w = node([CLI, '*.ps1', '-q', '-x', '**/node_modules/**']);
+  check('Windows: *.ps1 espanso (PowerShell e cmd non lo fanno)', /dropper\.ps1/.test(w.stdout) && !/Non trovato/.test(w.stderr), 'status=' + w.status + ' ' + w.stdout + w.stderr);
+  w = node([CLI, '~/file-che-non-esiste.pdf', '-q']);
+  check('Windows: ~ espanso nella cartella utente', w.stderr.includes(path.join(os.homedir(), 'file-che-non-esiste.pdf')), w.stdout + w.stderr);
+  w = node(['-e', `const t = require(${JSON.stringify(tuiJs)}).tokenize; process.stdout.write(JSON.stringify(t('"C:\\\\My Files\\\\a.pdf" C:\\\\b.pdf').map((p) => p.slice(p.indexOf('C:')))))`]);
+  check('Windows: percorsi trascinati con \\ non vengono rovinati', w.stdout === JSON.stringify(['C:\\My Files\\a.pdf', 'C:\\b.pdf']), w.stdout + w.stderr);
+}
+
 r = run(['comandoinesistente']);
 check('comando sconosciuto → exit 2', r.status === 2);
 

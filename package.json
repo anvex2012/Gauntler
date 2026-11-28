@@ -1,6 +1,6 @@
 {
   "name": "gauntler",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "description": "Gauntler - file security analyzer (Electron GUI + CLI)",
   "main": "electron/main.js",
   "bin": {
@@ -30,6 +30,7 @@
     "@electron/packager": "^20.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "vite": "^8.3.8"
   },
   "productName": "Gauntler"

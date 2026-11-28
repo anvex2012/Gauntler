@@ -29,7 +29,8 @@ case "$OS" in
   Linux)
     [ "$ARCH" = "x86_64" ] || fail "The Linux package is for x86_64. Use the terminal version: https://github.com/$REPO/blob/main/INSTRUCTIONS.md"
     PATTERN='Linux-x64\.tar\.gz' ;;
-  *) fail "System not supported by this script ($OS). On Windows download the zip from https://github.com/$REPO/releases/latest" ;;
+  MINGW*|MSYS*|CYGWIN*) fail "On Windows run this in PowerShell instead:  irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
+  *) fail "System not supported by this script ($OS). On Windows, in PowerShell:  irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
 esac
 
 say "Looking for the latest version of Gauntler…"

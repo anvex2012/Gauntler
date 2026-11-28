@@ -27,8 +27,11 @@ ${t('Apre l\'app desktop. I file e le cartelle indicati vengono analizzati subit
     const missing = files.filter((f) => !fs.existsSync(f));
     if (missing.length) { console.error(c.red('✖ ' + t('Non trovato: {path}', { path: missing.join(', ') }))); return 2; }
     const bundle = inst.findApp();
+    // The app must start as an app, not as Node (the launcher sets ELECTRON_RUN_AS_NODE for the CLI)
+    const { ELECTRON_RUN_AS_NODE, ...appEnv } = process.env;
     let child;
-    if (bundle) child = spawn('open', ['-a', bundle, ...files], { stdio: 'ignore' });
+    if (bundle && process.platform === 'win32') child = spawn(bundle, files, { stdio: 'ignore', detached: true, env: appEnv });
+    else if (bundle) child = spawn('open', ['-a', bundle, ...files], { stdio: 'ignore' });
     else {
       // Source checkout without the packaged app: Electron from node_modules
       const root = path.join(__dirname, '..', '..');
@@ -38,7 +41,7 @@ ${t('Apre l\'app desktop. I file e le cartelle indicati vengono analizzati subit
         console.error(c.red('✖ ' + t('App Gauntler non trovata.')) + ' ' + t('Crea l\'app con: npm run package (poi spostala in Applicazioni)'));
         return 1;
       }
-      child = spawn(electron, [root, ...files], { stdio: 'ignore', detached: true });
+      child = spawn(electron, [root, ...files], { stdio: 'ignore', detached: true, env: appEnv });
     }
     await new Promise((res) => { child.on('spawn', res); child.on('error', res); });
     child.unref();
@@ -48,12 +51,14 @@ ${t('Apre l\'app desktop. I file e le cartelle indicati vengono analizzati subit
 };
 
 const installCommand = {
-  get summary() { return t('Installa il comando "gauntler" nel terminale (~/.local/bin)'); },
+  get summary() { return process.platform === 'win32' ? t('Installa il comando "gauntler" in PowerShell e nel Prompt dei comandi') : t('Installa il comando "gauntler" nel terminale (~/.local/bin)'); },
   get HELP() {
     return `
 ${c.bold('gauntler install-command')} [--dir <${t('cartella')}>] [--skip-components]
 
-${t('Crea il comando "gauntler" in ~/.local/bin (nessuna password di amministratore) e installa\ni componenti che mancano: ClamAV con le firme antivirus e bsdtar (salta con --skip-components).\nIl comando usa il motore incluso in Gauntler.app, quindi funziona anche senza Node.js.')}
+${process.platform === 'win32'
+    ? t('Crea il comando "gauntler" (gauntler.cmd in %LOCALAPPDATA%\\Gauntler\\bin, aggiunta al PATH dell\'utente:\nnessun permesso di amministratore), utilizzabile da PowerShell e dal Prompt dei comandi, e installa\ni componenti che mancano: ClamAV con le firme antivirus (salta con --skip-components).\nIl comando usa il motore incluso in Gauntler.exe, quindi funziona anche senza Node.js.')
+    : t('Crea il comando "gauntler" in ~/.local/bin (nessuna password di amministratore) e installa\ni componenti che mancano: ClamAV con le firme antivirus e bsdtar (salta con --skip-components).\nIl comando usa il motore incluso in Gauntler.app, quindi funziona anche senza Node.js.')}
 `;
   },
   async run(argv, { parse }) {
@@ -61,7 +66,7 @@ ${t('Crea il comando "gauntler" in ~/.local/bin (nessuna password di amministrat
     if (a.help) { console.log(installCommand.HELP); return 0; }
     const s = inst.install(a.dir ? path.resolve(a.dir) : undefined);
     console.log(`${c.green('✔')} ${t('Comando installato: {path}', { path: s.path })}`);
-    console.log(`  ${t('Motore')}: ${inst.appFromCli() ? s.app || 'Gauntler.app' : s.app ? t('sorgenti del progetto con Node.js (se Node.js manca: {app})', { app: s.app }) : t('sorgenti del progetto con Node.js')}`);
+    console.log(`  ${t('Motore')}: ${inst.appFromCli() || (process.platform === 'win32' && process.versions.electron) ? s.app || 'Gauntler' : s.app ? t('sorgenti del progetto con Node.js (se Node.js manca: {app})', { app: s.app }) : t('sorgenti del progetto con Node.js')}`);
     const rc = s.inPath ? null : inst.ensurePath(s.dir);
     if (rc) console.log(`  ${t('PATH aggiornato in {rc}', { rc })}: ${c.bold(t('apri una nuova finestra del terminale'))} ${t('e scrivi')} ${c.cyan('gauntler')}`);
     else console.log(`\n  ${t('Prova:')}  ${c.cyan('gauntler --help')}`);

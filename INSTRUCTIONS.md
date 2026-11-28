@@ -9,8 +9,8 @@ You can use it in two ways, with the same analysis engine:
 |---|---|---|
 | **Terminal** (GitHub source zip) | Node.js | `gauntler` |
 | **macOS desktop app** (`.dmg` / `.zip`) | nothing | double-click Gauntler, or `gauntler` in the terminal |
-| **Windows desktop app** (`.zip`) | nothing | `Gauntler.exe` |
-| **Linux desktop app** (`.tar.gz`) | nothing | `./gauntler`, or `gauntler` in the terminal after `./install.sh` |
+| **Windows desktop app** (`Setup.exe` installer, or portable `.zip`) | nothing | Start menu / Desktop → Gauntler, or `gauntler` in PowerShell / Command Prompt |
+| **Linux desktop app** (`.AppImage`, or `.tar.gz`) | nothing | double-click the AppImage; or `./gauntler`, and `gauntler` in the terminal after `./install.sh` |
 
 ### Where to download
 All the files are on the **[Releases](https://github.com/anvex2012/Gauntler/releases/latest)** page:
@@ -18,8 +18,8 @@ All the files are on the **[Releases](https://github.com/anvex2012/Gauntler/rele
 | System | File |
 |---|---|
 | macOS (Apple silicon: M1, M2, M3, M4…) | `Gauntler-<version>-macOS-arm64.dmg` (or the `.zip`) |
-| Windows 10/11 (64-bit) | `Gauntler-<version>-Windows-x64.zip` |
-| Linux (64-bit) | `Gauntler-<version>-Linux-x64.tar.gz` |
+| Windows 10/11 (64-bit) | `Gauntler-<version>-Windows-x64-Setup.exe` (installer), or `Gauntler-<version>-Windows-x64.zip` (portable) |
+| Linux (64-bit) | `Gauntler-<version>-Linux-x86_64.AppImage` (single file), or `Gauntler-<version>-Linux-x64.tar.gz` |
 | Source code (terminal use) | **Source code (zip)**, or on GitHub **Code → Download ZIP** |
 
 `SHA256SUMS.txt` contains the fingerprints to verify the downloaded files. Download it next to the package and run `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` (Windows: `Get-FileHash <file>` in PowerShell and compare): every line must say `OK`.
@@ -120,7 +120,7 @@ npm run package          # creates release/Gauntler.app
 ```
 Then follow the steps above with `release/Gauntler.app`.
 
-To create **all** the release files (dmg and zip for macOS, zip for Windows, tar.gz for Linux) in `release/upload/`:
+To create **all** the release files (dmg and zip for macOS, Setup.exe and zip for Windows, AppImage and tar.gz for Linux) in `release/upload/`:
 ```bash
 npm run release:build
 ```
@@ -131,16 +131,47 @@ To try the app without packaging it: `npm start` (or `npm run dev` for developme
 
 ## 2b. Windows
 
-1. Download `Gauntler-<version>-Windows-x64.zip` and extract the **whole** folder (right-click → Extract All).
-2. Open **Gauntler.exe**. If "Windows protected your PC" appears (the app has no paid digital signature): **More info → Run anyway**.
+**Installer (recommended)**
+1. Download `Gauntler-<version>-Windows-x64-Setup.exe` and double-click it. If "Windows protected your PC" appears (the app has no paid digital signature): **More info → Run anyway**.
+2. Accept the license, choose the folder (default: your user's programs folder, no administrator needed) and finish: Gauntler is in the **Start menu** and on the **Desktop**.
 3. Drag files or folders into the window, or use **Choose files** / **Choose folder**.
 
-For convenience you can move the folder to `C:\Program Files\Gauntler` and create a shortcut to `Gauntler.exe` on the Desktop (right-click → Send to → Desktop).
+To remove it: Settings → Apps → Installed apps → Gauntler → Uninstall. Installing a newer `Setup.exe` updates the existing installation.
 
-**Terminal on Windows** (optional): install Node.js, download the source code and run `node cli\gauntler.js` from the project folder (e.g. `node cli\gauntler.js C:\Users\name\Downloads\file.pdf`). On Windows the `gauntler` command does not install itself and the `+` button does not open the graphical picker: drag the file into the terminal window or type its path.
+**Portable (no installation)**: download `Gauntler-<version>-Windows-x64.zip`, extract the **whole** folder (right-click → Extract All) and open **Gauntler.exe**.
+
+**With a command in PowerShell (optional)**: the script downloads the portable zip, verifies its SHA-256 fingerprint, installs Gauntler in `%LOCALAPPDATA%\Gauntler\app` (no administrator rights), creates the Start menu entry and the `gauntler` command. Read it first (it is short):
+```powershell
+irm https://raw.githubusercontent.com/anvex2012/Gauntler/main/install.ps1 -OutFile install.ps1
+notepad install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+### Terminal on Windows (PowerShell and Command Prompt)
+The `gauntler` command **installs itself the first time you open Gauntler.exe** (installer or portable zip). Then open a **new** PowerShell or Command Prompt window (Windows Terminal is recommended) and type:
+```powershell
+gauntler                                  # interactive interface: + (or Tab) opens the Windows file picker
+gauntler C:\Users\name\Downloads\file.pdf -l
+gauntler ~\Downloads -q                    # ~ = your user folder, in cmd too
+gauntler *.exe *.dll -q                    # wildcards work in cmd and PowerShell too
+gauntler language en
+```
+- The command is `%LOCALAPPDATA%\Gauntler\bin\gauntler.cmd`; that folder is added to **your user PATH** (no administrator rights). It uses the engine inside `Gauntler.exe`: **Node.js is not needed**.
+- Without opening the app: from the portable folder run `.\gauntler.cmd install-command` (or use `.\gauntler.cmd <file>` directly). From the source code (with Node.js): `node cli\gauntler.js install-command`.
+- Autocompletion in PowerShell: `gauntler completion powershell | Out-String | Invoke-Expression` (add that line to your `$PROFILE` to keep it).
+- To remove the command: `gauntler uninstall-command` (the Setup.exe uninstaller does it too).
+- If `gauntler` is "not recognized": open a new terminal window (the PATH is read when the window opens), or run `gauntler install-command` again from the portable folder.
 
 ## 2c. Linux
 
+**AppImage (single file, recommended)**: download `Gauntler-<version>-Linux-x86_64.AppImage`, then right-click → Properties → *Allow executing file as program* and double-click it, or:
+```bash
+chmod +x Gauntler-<version>-Linux-x86_64.AppImage
+./Gauntler-<version>-Linux-x86_64.AppImage
+```
+It uses the Chromium sandbox when the system allows it (unprivileged user namespaces) and otherwise starts without it. If it does not start because FUSE is missing (e.g. Ubuntu 22.04+): `sudo apt install libfuse2` (Ubuntu 24.04: `libfuse2t64`), or run it with `--appimage-extract-and-run`. For the menu entry use a tool such as AppImageLauncher or Gear Lever; the `gauntler` terminal command installs itself on the first launch.
+
+**Folder (`.tar.gz`)**:
 ```bash
 tar -xzf Gauntler-<version>-Linux-x64.tar.gz
 cd Gauntler-<version>-Linux-x64
@@ -153,7 +184,7 @@ To use the Chromium sandbox (recommended), once:
 ```bash
 sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
 ```
-Without this step the app still starts, but without the sandbox.
+Without this step the app still starts, but without the sandbox (this step applies to the `.tar.gz` folder only).
 
 ---
 
@@ -285,7 +316,7 @@ and open a new terminal.
 Type `/mouse` to turn the mouse off, then select normally. Type `/mouse` again to turn it back on.
 
 **The `+` button does not open the Finder**
-The graphical picker exists only on macOS. On Linux and Windows drag the file into the window or type its path.
+The graphical picker exists on macOS (Finder) and Windows (Explorer's Open dialog). On Linux drag the file into the window or type its path.
 
 **The app does not open on a Mac with an Intel processor**
 The release app is for Apple silicon (M1 and later). On an Intel Mac use the terminal version (section 1), or build the app on your Mac with `npm install && npm run package`.

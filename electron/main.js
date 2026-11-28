@@ -166,7 +166,7 @@ ipcMain.handle('setup-state', () => setupState);
 ipcMain.handle('setup-run', () => runSetup());
 
 ipcMain.handle('cli-status', () => { try { return { ok: true, ...cliInstall.status() }; } catch (e) { return { ok: false, error: e.message }; } });
-ipcMain.handle('cli-install', () => { try { return { ok: true, ...cliInstall.install() }; } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('cli-install', () => { try { const s = cliInstall.install(); const rc = s.inPath ? null : cliInstall.ensurePath(s.dir); return { ok: true, ...s, inPath: s.inPath || !!rc, rc }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('cli-uninstall', () => { try { cliInstall.uninstall(); return { ok: true, ...cliInstall.status() }; } catch (e) { return { ok: false, error: e.message }; } });
 
 ipcMain.handle('reveal', (_e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
