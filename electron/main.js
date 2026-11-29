@@ -180,17 +180,50 @@ function terminalCommand() {
   if (s.installed && !s.foreign && fs.existsSync(s.path)) return { dir: s.dir, launcher: s.path };
   return { dir: s.dir, runtime: process.execPath, cli: path.join(__dirname, '..', 'cli', 'gauntler.js') };
 }
-function openTerminal() {
+/* Windows: a fixed, ASCII-only batch file opened with the shell (ShellExecute), which always gives it a
+ * console window of its own. (spawn with detached: true uses DETACHED_PROCESS: cmd.exe then runs with
+ * no console at all, so no window appeared.) The paths reach the batch file through environment
+ * variables, which are Unicode and never parsed by cmd.exe: accented user names, spaces, ( ) & are safe. */
+const WIN_TERMINAL_CMD = [
+  '@echo off',
+  'rem Gauntler: terminal opened from the app',
+  'title Gauntler',
+  'set "PATH=%GAUNTLER_TERM_DIR%;%PATH%"',
+  'cd /d "%USERPROFILE%"',
+  'set "ELECTRON_RUN_AS_NODE="',
+  'if not defined GAUNTLER_TERM_LAUNCHER goto runtime',
+  'call "%GAUNTLER_TERM_LAUNCHER%"',
+  'goto shell',
+  ':runtime',
+  'set "ELECTRON_RUN_AS_NODE=1"',
+  '"%GAUNTLER_TERM_RUNTIME%" "%GAUNTLER_TERM_CLI%"',
+  'set "ELECTRON_RUN_AS_NODE="',
+  ':shell',
+  'set "GAUNTLER_TERM_DIR="',
+  'set "GAUNTLER_TERM_LAUNCHER="',
+  'set "GAUNTLER_TERM_RUNTIME="',
+  'set "GAUNTLER_TERM_CLI="',
+  'echo.',
+  'cmd.exe /k',
+  '',
+].join('\r\n');
+async function openWindowsTerminal(c) {
+  const script = path.join(require('../core/paths').dir(), 'open-terminal.cmd');
+  fs.writeFileSync(script, WIN_TERMINAL_CMD);
+  const vars = { GAUNTLER_TERM_DIR: c.dir, GAUNTLER_TERM_LAUNCHER: c.launcher, GAUNTLER_TERM_RUNTIME: c.runtime, GAUNTLER_TERM_CLI: c.cli };
+  // The new console inherits this process's environment: set only for the launch, then removed
+  for (const [k, v] of Object.entries(vars)) if (v) process.env[k] = v; else delete process.env[k];
+  try {
+    const err = await shell.openPath(script);
+    return err ? { ok: false, error: err } : { ok: true };
+  } finally {
+    for (const k of Object.keys(vars)) delete process.env[k];
+  }
+}
+async function openTerminal() {
   const c = terminalCommand();
   const home = require('os').homedir();
-  if (process.platform === 'win32') {
-    const env = { ...process.env, PATH: c.dir + ';' + (process.env.PATH || '') };
-    if (c.launcher) delete env.ELECTRON_RUN_AS_NODE; else env.ELECTRON_RUN_AS_NODE = '1';
-    const args = c.launcher ? ['/k', c.launcher] : ['/k', c.runtime, c.cli];
-    // detached on Windows = a new console window of its own
-    spawn('cmd.exe', args, { detached: true, stdio: 'ignore', cwd: home, env }).unref();
-    return { ok: true };
-  }
+  if (process.platform === 'win32') return openWindowsTerminal(c);
   const q = (x) => `'${String(x).replace(/'/g, `'\\''`)}'`;
   const run = c.launcher ? q(c.launcher) : `ELECTRON_RUN_AS_NODE=1 ${q(c.runtime)} ${q(c.cli)}`;
   const script = path.join(require('../core/paths').dir(), 'open-terminal.command');
@@ -201,13 +234,13 @@ function openTerminal() {
     spawn('open', ['-a', 'Terminal', script], { detached: true, stdio: 'ignore' }).unref();
     return { ok: true };
   }
-  const terms = [['x-terminal-emulator', ['-e', script]], ['gnome-terminal', ['--', script]], ['konsole', ['-e', script]], ['xfce4-terminal', ['-x', script]], ['kitty', [script]], ['alacritty', ['-e', script]], ['xterm', ['-e', script]]];
+  const terms = [['x-terminal-emulator', ['-e', script]], ['gnome-terminal', ['--', script]], ['ptyxis', ['--new-window', '--', script]], ['kgx', ['-e', script]], ['konsole', ['-e', script]], ['xfce4-terminal', ['-x', script]], ['mate-terminal', ['-x', script]], ['tilix', ['-e', script]], ['terminator', ['-x', script]], ['kitty', [script]], ['alacritty', ['-e', script]], ['wezterm', ['start', '--', script]], ['foot', [script]], ['xterm', ['-e', script]]];
   const found = terms.find(([bin]) => onPath(bin));
   if (!found) return { ok: false, error: t('Nessun terminale trovato') };
   spawn(found[0], found[1], { detached: true, stdio: 'ignore', cwd: home }).unref();
   return { ok: true };
 }
-ipcMain.handle('open-terminal', () => { try { return openTerminal(); } catch (e) { return { ok: false, error: e.message }; } });
+ipcMain.handle('open-terminal', async () => { try { return await openTerminal(); } catch (e) { return { ok: false, error: e.message }; } });
 
 ipcMain.handle('reveal',(_e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
 

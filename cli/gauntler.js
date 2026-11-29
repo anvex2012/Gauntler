@@ -180,7 +180,7 @@ async function main() {
     argv.splice(li, argv[li].includes('=') ? 1 : 2);
   }
   // First interactive run: choose the language (asked once, then "gauntler language" changes it)
-  const noAsk = ['language', 'lingua', 'lang', 'completion', '--version', '-V'];
+  const noAsk = ['language', 'lingua', 'lang', 'completion', 'install-command', 'uninstall-command', '--version', '-V'];
   if (process.stdin.isTTY && process.stdout.isTTY && !noAsk.includes(argv[0])) await require('./language').firstRun();
   // First interactive run: install the "gauntler" command (only if missing) and put it in PATH
   let firstRun = null;

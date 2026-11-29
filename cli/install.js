@@ -208,8 +208,14 @@ function pathConfigured(dir = defaultDir()) {
   }
   const abs = path.resolve(dir);
   if ((process.env.PATH || '').split(path.delimiter).some((d) => d && path.resolve(d) === abs)) return true;
-  const files = [rcFile(), path.join(os.homedir(), '.zprofile'), path.join(os.homedir(), '.profile')];
-  return files.some((f) => { try { const t = fs.readFileSync(f, 'utf8'); return t.includes(abs) || t.includes(homeRel(abs)) || t.includes(RC_BEGIN); } catch { return false; } });
+  // Our own block, anywhere: already added
+  const all = [rcFile(), path.join(os.homedir(), '.zprofile'), path.join(os.homedir(), '.profile')];
+  if (all.some((f) => { try { return fs.readFileSync(f, 'utf8').includes(RC_BEGIN); } catch { return false; } })) return true;
+  // Someone else's line: trusted only where every new terminal reads it. On macOS each Terminal window is
+  // a login shell (~/.zprofile, ~/.profile). On Linux new terminals read only ~/.bashrc: Ubuntu's ~/.profile
+  // adds ~/.local/bin only "if it exists" and only at login, so right after installing it is not in PATH
+  const files = process.platform === 'darwin' ? all : [rcFile()];
+  return files.some((f) => { try { const t = fs.readFileSync(f, 'utf8'); return t.includes(abs) || t.includes(homeRel(abs)); } catch { return false; } });
 }
 /** Adds dir to PATH in the shell startup file (marked block, added only once), on Windows to the user PATH.
  *  Returns what was changed, or null */

@@ -8,6 +8,7 @@
  *   Gauntler-<v>-Windows-x64.zip         portable folder with Gauntler.exe
  *   Gauntler-<v>-Linux-x86_64.AppImage   single file: chmod +x and double-click
  *   Gauntler-<v>-Linux-x64.tar.gz        portable folder with the "gauntler" launcher + install.sh
+ *   Gauntler-<v>-Linux-arm64.tar.gz      the same for 64-bit ARM
  *   SHA256SUMS.txt
  *
  *   npm run release:build        (on a Mac: the .dmg needs hdiutil)
@@ -122,9 +123,12 @@ async function installer(target, appDir) {
   for (const f of files.filter((f) => f.endsWith(ext))) fs.copyFileSync(f, path.join(OUT, path.basename(f)));
 }
 
+/** @electron/packager options shared by every Windows/Linux build */
+const packOptions = (out) => ({ dir: stage, out: path.join(WORK, out), electronVersion: ELECTRON_VERSION, appVersion: V, buildVersion: V, overwrite: true, asar: false, prune: false, quiet: true, appCopyright: '© 2026 anvex2012' });
+
 async function cross() {
   const { packager } = await import('@electron/packager');
-  const common = { dir: stage, out: path.join(WORK, 'out'), electronVersion: ELECTRON_VERSION, appVersion: V, buildVersion: V, overwrite: true, asar: false, prune: false, quiet: true, appCopyright: '© 2026 anvex2012' };
+  const common = packOptions('out');
 
   /* ── Windows ── */
   step('Windows x64 (Electron ' + ELECTRON_VERSION + ')');
@@ -166,16 +170,24 @@ async function cross() {
   ].join('\r\n'));
   run('zip', ['-r', '-q', '-X', '-9', path.join(OUT, winName + '.zip'), winName], { cwd: WORK });
 
-  /* ── Linux ── */
-  step('Linux x64 (Electron ' + ELECTRON_VERSION + ')');
-  const [linDir] = await packager({ ...common, platform: 'linux', arch: 'x64', name: 'Gauntler', executableName: 'gauntler-app' });
-  const linName = `Gauntler-${V}-Linux-x64`;
+  /* ── Linux: x64 (tar.gz + AppImage) and arm64 (tar.gz: ARM PCs, Raspberry Pi 4/5, VMs on Apple silicon) ── */
+  for (const linArch of ['x64', 'arm64']) await linux(linArch);
+}
+
+async function linux(linArch) {
+  const { packager } = await import('@electron/packager');
+  const common = packOptions('out-linux-' + linArch);
+  step('Linux ' + linArch + ' (Electron ' + ELECTRON_VERSION + ')');
+  const [linDir] = await packager({ ...common, platform: 'linux', arch: linArch, name: 'Gauntler', executableName: 'gauntler-app' });
+  const linName = `Gauntler-${V}-Linux-${linArch}`;
   const L = path.join(WORK, linName);
   fs.renameSync(linDir, L);
   // Before the tar.gz's launcher and install.sh are added. The AppImage's AppRun adds --no-sandbox
   // by itself only where unprivileged user namespaces are unavailable
-  step('Linux AppImage');
-  await installer('AppImage', L);
+  if (linArch === 'x64') {
+    step('Linux AppImage');
+    await installer('AppImage', L);
+  }
   fs.copyFileSync(path.join(ROOT, 'build', 'icon.png'), path.join(L, 'gauntler.png'));
   fs.copyFileSync(path.join(ROOT, 'LICENSE.txt'), path.join(L, 'LICENSE.txt'));
   // Launcher: uses Chromium's sandbox when chrome-sandbox is set up (root + setuid), otherwise starts without it
@@ -223,7 +235,8 @@ echo "Done: Gauntler is in the applications menu. Open a new terminal and type: 
     'Full instructions: https://github.com/anvex2012/Gauntler/blob/main/INSTRUCTIONS.md',
     '',
   ].join('\n'));
-  run('tar', ['--no-mac-metadata', '-czf', path.join(OUT, linName + '.tar.gz'), linName], { cwd: WORK, env: { ...process.env, COPYFILE_DISABLE: '1' } });
+  // --no-xattrs: no macOS extended attributes (GNU tar would warn about each LIBARCHIVE.xattr header)
+  run('tar', ['--no-mac-metadata', '--no-xattrs', '-czf', path.join(OUT, linName + '.tar.gz'), linName], { cwd: WORK, env: { ...process.env, COPYFILE_DISABLE: '1' } });
 }
 
 cross().then(() => {

@@ -19,7 +19,7 @@ All the files are on the **[Releases](https://github.com/anvex2012/Gauntler/rele
 |---|---|
 | macOS (Apple silicon: M1, M2, M3, M4…) | `Gauntler-<version>-macOS-arm64.dmg` (or the `.zip`) |
 | Windows 10/11 (64-bit) | `Gauntler-<version>-Windows-x64-Setup.exe` (installer), or `Gauntler-<version>-Windows-x64.zip` (portable) |
-| Linux (64-bit) | `Gauntler-<version>-Linux-x86_64.AppImage` (single file), or `Gauntler-<version>-Linux-x64.tar.gz` |
+| Linux (64-bit) | `Gauntler-<version>-Linux-x86_64.AppImage` (single file), or `Gauntler-<version>-Linux-x64.tar.gz`; ARM64: `Gauntler-<version>-Linux-arm64.tar.gz` |
 | Source code (terminal use) | **Source code (zip)**, or on GitHub **Code → Download ZIP** |
 
 `SHA256SUMS.txt` contains the fingerprints to verify the downloaded files. Download it next to the package and run `shasum -a 256 -c SHA256SUMS.txt --ignore-missing` (Windows: `Get-FileHash <file>` in PowerShell and compare): every line must say `OK`.
@@ -104,7 +104,7 @@ The script:
 - downloads the latest version and verifies its SHA-256 fingerprint;
 - installs it in **Applications** and opens it.
 
-It also works for updating, and on Linux.
+It also works for updating, and on Linux (x86_64 and ARM64): there it installs the app in `~/.local/share/gauntler`, adds it to the applications menu, installs the `gauntler` command and opens the app. If something is missing (for example system libraries on a minimal install) it says what.
 
 ### After installation
 - On first launch the app installs the `gauntler` terminal command by itself and, in the background, **ClamAV** and **bsdtar** (see section 5).

@@ -1,6 +1,6 @@
 {
   "name": "gauntler",
-  "version": "2.4.5",
+  "version": "2.4.6",
   "description": "Gauntler - file security analyzer (Electron GUI + CLI)",
   "main": "electron/main.js",
   "bin": {

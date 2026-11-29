@@ -27,8 +27,11 @@ case "$OS" in
     [ "$ARCH" = "arm64" ] || fail "The app is for Macs with Apple silicon (M1 and later). On an Intel Mac use the terminal version: https://github.com/$REPO/blob/main/INSTRUCTIONS.md"
     PATTERN='macOS-arm64\.zip' ;;
   Linux)
-    [ "$ARCH" = "x86_64" ] || fail "The Linux package is for x86_64. Use the terminal version: https://github.com/$REPO/blob/main/INSTRUCTIONS.md"
-    PATTERN='Linux-x64\.tar\.gz' ;;
+    case "$ARCH" in
+      x86_64|amd64) PATTERN='Linux-x64\.tar\.gz' ;;
+      aarch64|arm64) PATTERN='Linux-arm64\.tar\.gz' ;;
+      *) fail "No Linux package for $ARCH (only x86_64 and ARM64). Use the terminal version: https://github.com/$REPO/blob/main/INSTRUCTIONS.md" ;;
+    esac ;;
   MINGW*|MSYS*|CYGWIN*) fail "On Windows run this in PowerShell instead:  irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
   *) fail "System not supported by this script ($OS). On Windows, in PowerShell:  irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
 esac
@@ -37,7 +40,7 @@ say "Looking for the latest version of Gauntler…"
 JSON=$(curl -fsSL -H 'Accept: application/vnd.github+json' "$API") || fail "Unable to reach GitHub."
 URL=$(printf '%s' "$JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"/\1/' | grep -E "$PATTERN" | head -n 1)
 SUMS=$(printf '%s' "$JSON" | grep -o '"browser_download_url": *"[^"]*SHA256SUMS.txt"' | sed 's/.*"\(https[^"]*\)"/\1/' | head -n 1)
-[ -n "$URL" ] || fail "Package not found in the latest release."
+[ -n "$URL" ] || fail "No package for this system ($OS $ARCH) in the latest release."
 FILE=$(basename "$URL")
 
 say "Downloading ${FILE}…"
@@ -74,10 +77,42 @@ else
   rm -rf "$DEST"
   mkdir -p "$(dirname "$DEST")"
   mv "$SRC" "$DEST"
-  if [ -x "$DEST/install.sh" ]; then "$DEST/install.sh"; else "$DEST/installa.sh"; fi
   ok "Gauntler installed: $DEST"
-  [ -n "${GAUNTLER_NO_OPEN:-}" ] || { "$DEST/gauntler" >/dev/null 2>&1 & }
+  # Libraries the app needs that are missing on this system (minimal or server installs)
+  missing() { ldd "$DEST/gauntler-app" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' '; }
+  INNER="$DEST/install.sh"; [ -x "$INNER" ] || INNER="$DEST/installa.sh"
+  # Menu entry + "gauntler" command. stdin from /dev/null: with "curl … | sh" it is this very script
+  CMD_OK=1
+  if "$INNER" </dev/null; then
+    ok "\"gauntler\" command installed"
+  else
+    CMD_OK=0
+    printf '\033[1;33m!\033[0m %s\n' "The \"gauntler\" command could not be installed." >&2
+    LIBS=$(missing); [ -z "$LIBS" ] || printf '  %s\n  %s\n' "Missing system libraries: $LIBS" "Ubuntu/Debian: sudo apt install libnss3 libgtk-3-0 libgbm1 libasound2 libxss1  (Fedora: sudo dnf install nss gtk3 mesa-libgbm alsa-lib)" >&2
+  fi
+  if [ -z "${GAUNTLER_NO_OPEN:-}" ]; then
+    if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      say "No graphical session here: open the app later from the applications menu, or with: $DEST/gauntler"
+    else
+      # Detached from this terminal (setsid + nohup), so closing the terminal does not close the app
+      LOG="$HOME/.gauntler/app-start.log"; mkdir -p "$HOME/.gauntler"
+      if command -v setsid >/dev/null 2>&1; then nohup setsid "$DEST/gauntler" </dev/null >"$LOG" 2>&1 &
+      else nohup "$DEST/gauntler" </dev/null >"$LOG" 2>&1 &
+      fi
+      PID=$!
+      sleep 3
+      if kill -0 "$PID" 2>/dev/null || pgrep -f "$DEST/gauntler-app" >/dev/null 2>&1; then
+        ok "App opened: on first launch it installs ClamAV and bsdtar by itself."
+      else
+        printf '\033[1;33m!\033[0m %s\n' "The app did not start. Last messages ($LOG):" >&2
+        tail -n 15 "$LOG" >&2 || true
+        LIBS=$(missing); [ -z "$LIBS" ] || printf '  %s\n' "Missing system libraries: $LIBS" >&2
+      fi
+    fi
+  fi
 fi
 
 echo
-ok "Done. Open a new terminal window and type: gauntler"
+if [ "${CMD_OK:-1}" = 1 ]; then ok "Done. In a new terminal window type: gauntler"
+else fail "Installation incomplete: see the messages above."
+fi
