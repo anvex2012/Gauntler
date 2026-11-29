@@ -169,7 +169,47 @@ ipcMain.handle('cli-status', () => { try { return { ok: true, ...cliInstall.stat
 ipcMain.handle('cli-install', () => { try { const s = cliInstall.install(); const rc = s.inPath ? null : cliInstall.ensurePath(s.dir); return { ok: true, ...s, inPath: s.inPath || !!rc, rc }; } catch (e) { return { ok: false, error: e.message }; } });
 ipcMain.handle('cli-uninstall', () => { try { cliInstall.uninstall(); return { ok: true, ...cliInstall.status() }; } catch (e) { return { ok: false, error: e.message }; } });
 
-ipcMain.handle('reveal', (_e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
+// "Terminal" button: opens the system terminal with the interactive "gauntler" already running,
+// then leaves a shell where the "gauntler" command works (PATH set for that window too)
+const { spawn } = require('child_process');
+const onPath = (bin) => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, bin)));
+function terminalCommand() {
+  let s = cliInstall.status();
+  if (!s.installed && !s.foreign) { try { s = { ...s, ...cliInstall.install() }; } catch {} }
+  // Our launcher if present; otherwise (a foreign "gauntler" exists) this app's own runtime runs the CLI
+  if (s.installed && !s.foreign && fs.existsSync(s.path)) return { dir: s.dir, launcher: s.path };
+  return { dir: s.dir, runtime: process.execPath, cli: path.join(__dirname, '..', 'cli', 'gauntler.js') };
+}
+function openTerminal() {
+  const c = terminalCommand();
+  const home = require('os').homedir();
+  if (process.platform === 'win32') {
+    const env = { ...process.env, PATH: c.dir + ';' + (process.env.PATH || '') };
+    if (c.launcher) delete env.ELECTRON_RUN_AS_NODE; else env.ELECTRON_RUN_AS_NODE = '1';
+    const args = c.launcher ? ['/k', c.launcher] : ['/k', c.runtime, c.cli];
+    // detached on Windows = a new console window of its own
+    spawn('cmd.exe', args, { detached: true, stdio: 'ignore', cwd: home, env }).unref();
+    return { ok: true };
+  }
+  const q = (x) => `'${String(x).replace(/'/g, `'\\''`)}'`;
+  const run = c.launcher ? q(c.launcher) : `ELECTRON_RUN_AS_NODE=1 ${q(c.runtime)} ${q(c.cli)}`;
+  const script = path.join(require('../core/paths').dir(), 'open-terminal.command');
+  fs.writeFileSync(script, `#!/bin/sh\n# Gauntler: terminal opened from the app\nexport PATH=${q(c.dir)}:"$PATH"\ncd "$HOME"\nclear\n${run}\nexec "\${SHELL:-/bin/sh}" -l\n`, { mode: 0o755 });
+  fs.chmodSync(script, 0o755);
+  if (process.platform === 'darwin') {
+    // A .command file opens in Terminal.app without asking for Automation permissions
+    spawn('open', ['-a', 'Terminal', script], { detached: true, stdio: 'ignore' }).unref();
+    return { ok: true };
+  }
+  const terms = [['x-terminal-emulator', ['-e', script]], ['gnome-terminal', ['--', script]], ['konsole', ['-e', script]], ['xfce4-terminal', ['-x', script]], ['kitty', [script]], ['alacritty', ['-e', script]], ['xterm', ['-e', script]]];
+  const found = terms.find(([bin]) => onPath(bin));
+  if (!found) return { ok: false, error: t('Nessun terminale trovato') };
+  spawn(found[0], found[1], { detached: true, stdio: 'ignore', cwd: home }).unref();
+  return { ok: true };
+}
+ipcMain.handle('open-terminal', () => { try { return openTerminal(); } catch (e) { return { ok: false, error: e.message }; } });
+
+ipcMain.handle('reveal',(_e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
 
 app.whenReady().then(() => {
   // First launch: also make the app usable from the terminal ("gauntler"), without overwriting an existing command

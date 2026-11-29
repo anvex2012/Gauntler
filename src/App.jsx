@@ -201,6 +201,10 @@ export default function App() {
   const levelCounts = Object.fromEntries(LEVELS.map(([l]) => [l, done.filter((d) => d.result.overall.level === l).length]));
 
   const closeSettings = useCallback(() => setShowSettings(false), []);
+  const openTerminal = useCallback(async () => {
+    const r = await window.gauntler.openTerminal();
+    if (!r?.ok) window.alert(t('Impossibile aprire il terminale: {x}', { x: r?.error || '?' }));
+  }, []);
   if (!window.gauntler) return <div className="fatal">{t('Questa interfaccia va avviata dentro l\'app Electron (npm run dev).')}</div>;
 
   return (
@@ -221,6 +225,7 @@ export default function App() {
             : <button className="status status-btn" onClick={() => window.gauntler.setupRun()} title={t('ClamAV non installato: clic per installarlo (antivirus aggiuntivo)')}><i className="dot" />{t('Installa ClamAV')}</button>)}
           {env && <span className={`status ${env.sevenZip ? 'on' : ''}`} title={env.sevenZip ? '7-Zip disponibile per RAR/7z/ISO' : 'Archivi RAR/7z/ISO aperti con bsdtar'}><i className="dot" />{env.sevenZip ? '7-Zip' : 'bsdtar'}</span>}
           <span className="top-div" aria-hidden />
+          <button className="btn btn-quiet btn-icon btn-term" onClick={openTerminal} title={t('Apri Gauntler nel terminale')} aria-label={t('Apri Gauntler nel terminale')}><Icon name="terminal" size={16} /></button>
           <button className={`btn btn-quiet btn-icon ${showSettings ? 'on' : ''}`} onClick={() => setShowSettings(true)} title={t('Impostazioni (⌘,)')} aria-label={t('Impostazioni')} aria-haspopup="dialog"><Icon name="settings" size={16} /></button>
           {items.length > 0 && <>
             <button className="btn btn-ghost" onClick={() => pick('folder')}><Icon name="folder" />{t('Cartella')}</button>

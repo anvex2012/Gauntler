@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('gauntler', {
   expand: (paths) => ipcRenderer.invoke('expand', paths),
   scanOne: (p, opts) => ipcRenderer.invoke('scan-one', p, opts),
   saveReport: (opts) => ipcRenderer.invoke('save-report', opts),
+  openTerminal: () => ipcRenderer.invoke('open-terminal'),
   reveal: (p) => ipcRenderer.invoke('reveal', p),
   sanitize: (p) => ipcRenderer.invoke('sanitize', p),
   pathForFile: (file) => webUtils.getPathForFile(file),

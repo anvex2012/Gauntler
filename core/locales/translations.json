@@ -15070,5 +15070,23 @@
   "Prueba:",
   "Essayez :",
   "Probieren Sie:"
+ ],
+ "Apri Gauntler nel terminale": [
+  "Open Gauntler in the terminal",
+  "Abrir Gauntler en el terminal",
+  "Ouvrir Gauntler dans le terminal",
+  "Gauntler im Terminal öffnen"
+ ],
+ "Nessun terminale trovato": [
+  "No terminal found",
+  "No se encontró ningún terminal",
+  "Aucun terminal trouvé",
+  "Kein Terminal gefunden"
+ ],
+ "Impossibile aprire il terminale: {x}": [
+  "Could not open the terminal: {x}",
+  "No se pudo abrir el terminal: {x}",
+  "Impossible d'ouvrir le terminal : {x}",
+  "Terminal konnte nicht geöffnet werden: {x}"
  ]
 }
