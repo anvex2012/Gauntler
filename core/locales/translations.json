@@ -15322,5 +15322,65 @@
   "{n} malicioso",
   "{n} malveillant",
   "{n} bösartig"
+ ],
+ "Categorie": [
+  "Categories",
+  "Categorías",
+  "Catégories",
+  "Kategorien"
+ ],
+ "File interni": [
+  "Inner files",
+  "Ficheros internos",
+  "Fichiers internes",
+  "Enthaltene Dateien"
+ ],
+ "Sessione": [
+  "Session",
+  "Sesión",
+  "Session",
+  "Sitzung"
+ ],
+ "Pronto": [
+  "Ready",
+  "Listo",
+  "Prêt",
+  "Bereit"
+ ],
+ "In analisi": [
+  "Analyzing",
+  "Analizando",
+  "Analyse",
+  "Analyse läuft"
+ ],
+ "Selezione": [
+  "Selecting",
+  "Selección",
+  "Sélection",
+  "Auswahl"
+ ],
+ "Aggiungi": [
+  "Add",
+  "Añadir",
+  "Ajouter",
+  "Hinzufügen"
+ ],
+ "Colore": [
+  "Colour",
+  "Color",
+  "Couleur",
+  "Farbe"
+ ],
+ "… altri {n} · {cmd}": [
+  "… {n} more · {cmd}",
+  "… {n} más · {cmd}",
+  "… {n} de plus · {cmd}",
+  "… {n} weitere · {cmd}"
+ ],
+ "Righe segnalate e tutti i controlli: {cmd}": [
+  "Flagged lines and all the checks: {cmd}",
+  "Líneas señaladas y todos los controles: {cmd}",
+  "Lignes signalées et tous les contrôles : {cmd}",
+  "Markierte Zeilen und alle Prüfungen: {cmd}"
  ]
 }

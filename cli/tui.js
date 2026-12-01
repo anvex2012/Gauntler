@@ -91,6 +91,8 @@ function makeStyles(accent) {
     ok: S(fg(BASE.safe)), warn: S(fg(BASE.medium)), err: S(fg(BASE.high)),
     pill: { critical: S('1', fg('#ffffff'), bg('#c23b30')), high: pill(BASE.high), medium: pill(BASE.medium), low: pill(BASE.low), safe: pill(BASE.safe) },
     swatch: (hex) => S(fg(hex))('██'),
+    chip: S('1', fg(ink), bg(accent)), chipIdle: S('1', fg(BASE.muted), bg(BASE.key)),
+    sev: { critical: S('1', fg(BASE.critical)), high: S(fg(BASE.high)), medium: S(fg(BASE.medium)), low: S(fg(BASE.low)), info: S(fg(BASE.faint)) },
   };
   s.key = nb(s.keyRaw); s.plus = nb(s.plusRaw); s.plusOn = nb(s.plusOnRaw); s.plusK = s.plus;
   return s;
@@ -645,8 +647,7 @@ class Tui {
       case '/report': case '/dettagli': {
         const r = pickN(); if (!r) return;
         const full = name === '/dettagli';
-        const txt = ui.printReport(r.result, { lines: full, checks: full, all: full });
-        return this.push({ render: (w) => { const h = `  ${T.accent('▎')} ${T.bold(t('Report'))} ${T.faint('#' + r.n)}  ${T.text(r.name)} `; return ['', h, T.line('  ' + '─'.repeat(Math.max(0, w - 4))), ...txt.split('\n').slice(2)]; } });
+        return this.push({ render: (w) => this.reportBlock(r, full, w) });
       }
       case '/elenco': {
         const done = this.results;
@@ -842,6 +843,110 @@ class Tui {
     return out;
   }
 
+  /** Full report of a result, drawn with the interface styles (/report, /dettagli) */
+  reportBlock(r, full, W) {
+    const res = r.result, o = res.overall, inner = Math.max(10, W - 5);
+    const sec = (title, extra = '') => { const h = ` ${T.bold(title.toUpperCase())}${extra !== '' ? '  ' + T.faint(extra) : ''} `; return '  ' + T.line('──') + h + T.line('─'.repeat(Math.max(0, W - 4 - vlen(h)))); };
+    const out = card(scoreFg(o.score), [
+      spread(`${T.faint(t('Report'))}  ${T.bold(r.name)}`, T.faint(`#${r.n} · ${res.file.type.label} · ${res.file.sizeHuman} · ${ui.fmtDur(res.durationMs || r.ms || 0)}`), inner),
+      T.faint(tilde(r.path)),
+      '',
+      `${scorePill(o.score)(' ' + String(o.score).padStart(3) + '/100 ')}  ${meter(o.score, Math.max(10, Math.min(36, inner - 40)))}  ${scoreFg(o.score)('\x1b[1m' + o.verdict.toUpperCase())}`,
+      ...wrap(o.advice, Math.max(20, inner - 2)).map((l) => T.muted(l)),
+    ], W);
+
+    // Categories
+    const cats = res.categories.filter((k) => k.applicable || full || k.skipped);
+    const nameW = Math.min(34, Math.max(12, ...cats.map((k) => vlen(k.name)))) + 2;
+    const mW = Math.max(8, Math.min(24, W - nameW - 30));
+    out.push('', sec(t('Categorie'), String(res.categories.filter((k) => k.applicable).length)));
+    for (const k of cats) {
+      if (!k.applicable) { out.push(`    ${fit(T.faint(k.name), nameW)}${T.faint(k.skipped ? t('n/d — {r}', { r: k.reason }) : t('non applicabile'))}`); continue; }
+      const n = k.findings.filter((f) => f.severity !== 'info').length;
+      out.push(`    ${fit(T.text(k.name), nameW)}${meter(k.score, mW)} ${scoreFg(k.score)(String(k.score).padStart(4))}  ${n ? T.faint(plural(n, '{n} problema', '{n} problemi')) : ''}`);
+    }
+    const tt = res.totals, L = i18n.locale();
+    out.push('', `    ${T.faint([tt.lines ? t('{n} righe analizzate', { n: tt.lines.toLocaleString(L) }) : t('{n} stringhe analizzate', { n: (tt.strings || 0).toLocaleString(L) }), t('{n} controlli ({f} non superati)', { n: tt.checks, f: tt.checksFailed }), t('{n} contenuti estratti', { n: tt.extracted }), t('{n} file interni', { n: tt.children })].join(' · '))}`);
+
+    // Findings
+    const shown = res.findings.filter((f) => full || f.severity !== 'info');
+    const limit = full ? Infinity : 25;
+    const tagW = Math.max(...['critical', 'high', 'medium', 'low', 'info'].map((x) => ui.SEV[x][1].trim().length)) + 2;
+    const ind = ' '.repeat(4 + tagW + 1);
+    out.push('', sec(t('Problemi'), String(shown.length)));
+    if (!shown.length) out.push(`    ${T.ok('✓')} ${T.muted(t('Nessun problema rilevato'))}`);
+    for (const f of shown.slice(0, limit)) {
+      const tag = (T.pill[f.severity] || T.chipIdle)(fit(' ' + ui.SEV[f.severity][1].trim(), tagW));
+      out.push('    ' + spread(`${tag} ${T.text(f.title)}`, T.faint(f.category + (f.where ? ' · ' + f.where : '')), W - 6));
+      if (f.detail) for (const l of wrap(f.detail, Math.max(20, W - ind.length - 2))) out.push(ind + T.muted(l));
+      if (f.evidence && f.evidence.length) out.push(fit(`${ind}${T.accent('→')} ${T.faint(f.evidence.slice(0, full ? 10 : 3).join('  |  '))}`, W - 2));
+    }
+    if (shown.length > limit) out.push(`    ${T.faint(t('… altri {n} · {cmd}', { n: shown.length - limit, cmd: cmdName('/dettagli') + ' ' + r.n }))}`);
+    if (res.suppressed && res.suppressed.length) out.push(`    ${T.faint(t('({n} segnalazioni nascoste dalle regole "suppress" della configurazione)', { n: res.suppressed.length }))}`);
+
+    // Flagged lines and checks (details only)
+    if (full) {
+      const ls = (res.lines || []).filter((l) => l.sev !== 'info');
+      if (ls.length) {
+        out.push('', sec(t('Righe segnalate'), String(ls.length)));
+        let src = null;
+        for (const l of ls) {
+          if ((l.source || '') !== src) { src = l.source || ''; out.push(`    ${T.accent(src || r.name)}`); }
+          const st = T.sev[l.sev] || T.faint;
+          const pos = l.line != null ? String(l.line).padStart(6) : ('0x' + l.offset.toString(16)).padStart(10);
+          out.push(fit(`    ${st('▌')}${T.faint(pos)} ${T.line('│')} ${T.text(l.text)}`, W - 2));
+          for (const tg of l.tags) if (tg.sev !== 'info') out.push(fit(`    ${st('▌')}${' '.repeat(pos.length)} ${T.line('│')} ${(T.sev[tg.sev] || T.faint)('↳ ' + tg.label)} ${T.faint(tg.desc)}`, W - 2));
+        }
+      }
+      const withChecks = res.categories.filter((k) => k.checks && k.checks.length);
+      if (withChecks.length) {
+        out.push('', sec(t('Controlli'), `${tt.checks - tt.checksFailed}/${tt.checks}`));
+        for (const k of withChecks) {
+          const okN = k.checks.filter((x) => x.ok).length;
+          out.push(`    ${fit(T.text(k.name), nameW)}${okN === k.checks.length ? T.ok('✓') : T.err('✗')} ${T.faint(`${okN}/${k.checks.length}`)}`);
+          for (const x of k.checks) if (!x.ok) out.push(fit(`      ${T.err('✗')} ${T.muted(x.name)}${x.note ? T.faint(' (' + x.note + ')') : ''}`, W - 2));
+        }
+      }
+    }
+
+    // Inner files
+    if (res.children && res.children.length) {
+      const ch = [...res.children].sort((a, b) => a.overall.score - b.overall.score);
+      const max = full ? Infinity : 15;
+      out.push('', sec(t('File interni'), String(ch.length)));
+      for (const k of ch.slice(0, max)) out.push(fit(`    ${scorePill(k.overall.score)(' ' + String(k.overall.score).padStart(3) + ' ')} ${T.text(k.file.name)}  ${T.faint(k.file.type.label + (k.file.origin ? ' · ' + k.file.origin : ''))}`, W - 2));
+      if (ch.length > max) out.push(`    ${T.faint(t('… altri {n} · {cmd}', { n: ch.length - max, cmd: cmdName('/dettagli') + ' ' + r.n }))}`);
+    }
+
+    // Fingerprints
+    out.push('', sec(t('Impronte')));
+    for (const [k, v] of Object.entries(res.file.hashes || {})) if (full || k === 'sha256') out.push(fit(`    ${T.muted(k.toUpperCase().padEnd(8))}${T.text(v)}`, W - 2));
+    if (!full) out.push('', `    ${T.faint(t('Righe segnalate e tutti i controlli: {cmd}', { cmd: cmdName('/dettagli') + ' ' + r.n }))}`);
+    return out;
+  }
+
+  /** Header row with the session at a glance: stacked bar by level and counters */
+  sessionRow(W) {
+    const done = this.results.filter((r) => r.status === 'done');
+    const by = { critical: 0, high: 0, medium: 0, low: 0, safe: 0 };
+    for (const r of done) by[levelOf(r.result.overall.score)]++;
+    const total = this.results.length;
+    const bw = Math.max(8, Math.min(24, W - 70));
+    let bar = '', used = 0;
+    for (const l of ['critical', 'high', 'medium', 'low', 'safe']) {
+      if (!by[l]) continue;
+      const n = Math.max(1, Math.round((by[l] / total) * bw));
+      const k = Math.min(n, bw - used); used += k;
+      bar += (l === 'critical' ? T.critFg : T[l])('━'.repeat(k));
+    }
+    bar += T.line('━'.repeat(Math.max(0, bw - used)));
+    const counts = [['critical', '{n} malevolo', '{n} malevoli'], ['high', '{n} pericoloso', '{n} pericolosi'], ['medium', '{n} sospetto', '{n} sospetti'], ['low', '{n} basso rischio', '{n} basso rischio'], ['safe', '{n} sicuro', '{n} sicuri']]
+      .filter(([l]) => by[l]).map(([l, one, many]) => `${(l === 'critical' ? T.critFg : T[l])('●')} ${T.muted(plural(by[l], one, many))}`);
+    const left = ` ${T.faint(t('Sessione'))}  ${bar}  ${T.text(t('{n} file', { n: total }))}${counts.length ? T.faint('   ') + counts.join('  ') : ''}`;
+    const right = `${T.faint(ui.fmtDur(Date.now() - this.t0))} `;
+    return paintBar(spread(left, right, W), W);
+  }
+
   /* ── frame ── */
   render() {
     if (this.restored) return;
@@ -855,14 +960,16 @@ class Tui {
     const left = ` ${T.accentB('◆')} ${T.bold('Gauntler')} ${T.faint(core.VERSION)}  ${T.line('│')}  ${T.muted(t('Analisi di sicurezza dei file'))}`;
     const short = ` ${T.accentB('◆')} ${T.bold('Gauntler')} ${T.faint(core.VERSION)}`;
     const dot = (on, name) => `${on ? T.ok('●') : T.faint('○')} ${on ? T.muted(name) : T.faint(name)}`;
-    const right = `${dot(true, t('Locale'))}   ${dot(this.env.clamav, 'ClamAV')}   ${dot(this.env.sevenZip, '7-Zip')} `;
+    const right = `${dot(true, 'Offline')}   ${dot(this.env.clamav, 'ClamAV')}   ${dot(this.env.sevenZip, '7-Zip')} `;
     rows.push(paintBar(vlen(left) + vlen(right) + 2 <= W ? spread(left, right, W) : spread(short, right, W), W));
+    if (this.results.length && H >= 16) rows.push(this.sessionRow(W));
 
     // Bottom layout: input box (3) + status bar (1)
     const bodyH = H - rows.length - 4;
     this.layout.body = bodyH;
     const all = [];
-    for (const b of this.blocks) all.push(...b.render(W));
+    const BW = W - 2; // last column: scrollbar
+    for (const b of this.blocks) all.push(...b.render(BW));
     this.maxScroll = Math.max(0, all.length - bodyH);
     this.scroll = Math.min(this.scroll, this.maxScroll);
     const end = all.length - this.scroll;
@@ -870,13 +977,14 @@ class Tui {
     while (view.length < bodyH) view.push(' '.repeat(W));
     if (this.scroll > 0) view[view.length - 1] = fit(`  ${T.accent('↓')} ${T.muted(t('{n} righe sotto · PagGiù per tornare in fondo', { n: this.scroll }))}`, W);
     const top = rows.length;
+    const startIdx = Math.max(0, end - bodyH);
 
     // Overlay helper: a box at the bottom left of the body, with clickable rows
     const overlay = (lines, mw, clickable) => {
       const start = Math.max(0, view.length - lines.length);
       lines.forEach((b, i) => {
         const y = start + i; if (y >= view.length) return;
-        view[y] = ' ' + b + ' ' + cut(view[y], mw + 2, W);
+        view[y] = ' ' + b + ' '.repeat(Math.max(0, W - mw - 1));
       });
       for (const [i, id] of clickable) { const y = start + i; if (y >= 0 && y < view.length) this.hits[id] = { y: top + y + 1, x: 2, w: mw }; }
     };
@@ -931,6 +1039,12 @@ class Tui {
       lines.push(box.sep(mw), box.row(T.faint(t('↑↓ anteprima · Invio salva · Esc annulla')), mw), box.row(T.faint(t('Altro colore: {cmd} #rrggbb', { cmd: cmdName('/tema') })), mw), box.bot(mw));
       overlay(lines, mw, click);
     }
+    // Scrollbar in the last column, only when there is more than one screen
+    if (this.maxScroll > 0) {
+      const thumb = Math.max(1, Math.round((bodyH * bodyH) / all.length));
+      const pos = Math.round((startIdx / this.maxScroll) * (bodyH - thumb));
+      for (let y = 0; y < view.length; y++) view[y] = cut(view[y], 0, W - 1) + (y >= pos && y < pos + thumb ? T.accent('┃') : T.line('│'));
+    }
     rows.push(...view);
 
     // Input box
@@ -964,9 +1078,13 @@ class Tui {
     const ok = this.results.filter((r) => r.status === 'done');
     const danger = ok.filter((r) => r.result.overall.score < 40).length;
     const risky = ok.filter((r) => r.result.overall.score < 70).length;
-    const stats = this.busy ? `${T.accent(SPIN[this.frame % SPIN.length])} ${T.muted(t('{n} in analisi', { n: this.busy }))} `
-      : ok.length ? `${T.muted(t('{n} analizzati', { n: ok.length }))}  ${risky ? (danger ? T.err : T.warn)('● ' + t('{n} a rischio', { n: risky })) : T.ok('● ' + t('nessun rischio'))} ` : '';
-    rows.push(paintBar(spread(' ' + plus + '  ' + hint, stats, W), W));
+    const risk = this.busy || !ok.length ? '' : risky ? (danger ? T.err : T.warn)('● ' + t('{n} a rischio', { n: risky })) + '  ' : T.ok('● ' + t('nessun rischio')) + '  ';
+    const mode = this.themes ? T.chip(' ' + t('Colore').toUpperCase() + ' ')
+      : this.menu ? T.chip(' ' + t('Aggiungi').toUpperCase() + ' ')
+        : this.picking ? T.chip(` ${SPIN[this.frame % SPIN.length]} ${t('Selezione').toUpperCase()} `)
+          : this.busy ? T.chip(` ${SPIN[this.frame % SPIN.length]} ${t('In analisi').toUpperCase()} ${this.busy} `)
+            : T.chipIdle(' ' + t('Pronto').toUpperCase() + ' ');
+    rows.push(paintBar(spread(' ' + plus + '  ' + hint, risk + mode, W), W));
 
     // Output: one write, cursor in the input box
     let frame = '\x1b[?25l\x1b[H';
