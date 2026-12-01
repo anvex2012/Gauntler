@@ -132,6 +132,30 @@ check('comando sconosciuto → exit 2', r.status === 2);
   fs.rmSync(bin, { recursive: true, force: true });
 }
 
+// Interactive terminal: closing summary counts suspicious files too (a 43/100 file is not "no dangerous files")
+{
+  const tuiJs = path.join(__dirname, '..', 'cli', 'tui.js');
+  const script = `const { Tui, resolveTheme } = require(${JSON.stringify(tuiJs)});
+    const res = (score, verdict) => ({ status: 'done', path: '/x/f' + score, name: 'f' + score, result: { overall: { score, verdict } } });
+    const sum = (rs) => { const u = new Tui(); u.out = { columns: 100 }; u.results = rs; return u.summaryLines().join('\\n').replace(/\\x1b\\[[0-9;]*m/g, ''); };
+    process.stdout.write(JSON.stringify({
+      medium: sum([res(43, 'Sospetto'), res(100, 'Sicuro')]),
+      high: sum([res(20, 'Pericoloso')]),
+      safe: sum([res(95, 'Sicuro'), res(80, 'Basso rischio')]),
+      open: sum([res(95, 'Sicuro'), { status: 'scanning', path: '/x/y', name: 'y' }]),
+      themes: [resolveTheme('viola'), resolveTheme('purple'), resolveTheme('#69f'), resolveTheme('nope')],
+    }));`;
+  const s = spawnSync(process.execPath, ['-e', script], { env, encoding: 'utf8', cwd: work, timeout: 60000 });
+  let j; try { j = JSON.parse(s.stdout); } catch { j = null; }
+  check('chiusura: file sospetto (43/100) segnalato, niente "nessun file pericoloso"', j && /1 file sospetto/.test(j.medium) && /f43/.test(j.medium) && !/Nessun file pericoloso/.test(j.medium), s.stdout + s.stderr);
+  check('chiusura: file pericoloso segnalato', j && /1 file pericoloso/.test(j.high), j && j.high);
+  check('chiusura: solo file sicuri → nessun rischio', j && /Nessun file pericoloso o sospetto/.test(j.safe) && !/Da controllare/.test(j.safe), j && j.safe);
+  check('chiusura: analisi ancora in corso indicate', j && /1 analisi interrotta/.test(j.open), j && j.open);
+  check('tema: nomi italiani/inglesi e #rgb', j && j.themes[0].hex === j.themes[1].hex && j.themes[2].hex === '#6699ff' && j.themes[3] === null, j && JSON.stringify(j.themes));
+  r = run(['config', 'set', 'theme', 'viola']);
+  check('tema salvato nella configurazione', r.status === 0 && run(['config', 'get', 'theme']).stdout.trim() === 'viola', r.stdout + r.stderr);
+}
+
 fs.rmSync(home, { recursive: true, force: true });
 fs.rmSync(work, { recursive: true, force: true });
 console.log(fail ? `\n${fail} test CLI falliti` : '\nTutti i test CLI superati');

@@ -19,6 +19,7 @@ const DEFAULTS = {
   online: { virustotal: '', malwarebazaar: '' }, // API keys (only the SHA-256 is sent)
   quarantineBelow: 15,     // in watch --quarantine: quarantine below this score
   language: '',            // interface language (it, en, es, fr, de); empty = ask on first use
+  theme: '',               // accent colour of the interactive terminal (blu, viola, … or #rrggbb)
 };
 
 let cached = null;

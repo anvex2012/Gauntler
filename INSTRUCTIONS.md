@@ -227,7 +227,7 @@ For each file you see the score, the verdict and the main problems:
 Each result has a number (`#1`, `#2`…), used with the commands below.
 
 ### Commands (type `/` to see the suggestions)
-The names below are shown in English, Spanish, French and German; in Italian the interface shows the Italian names (`/cartella`, `/dettagli`, `/elenco`, `/esporta`, `/pulisci`, `/lingua`, `/aiuto`, `/esci`). Both always work.
+The names below are shown in English, Spanish, French and German; in Italian the interface shows the Italian names (`/cartella`, `/dettagli`, `/elenco`, `/esporta`, `/tema`, `/pulisci`, `/lingua`, `/aiuto`, `/esci`). Both always work.
 
 | Command | What it does |
 |---|---|
@@ -237,6 +237,7 @@ The names below are shown in English, Spanish, French and German; in Italian the
 | `/details 2` | Report with flagged lines and all the checks |
 | `/list` | All the files analyzed in the session |
 | `/export report.html` | Save the results (`.html`, `.json`, `.sarif`, `.csv`, `.md`) |
+| `/theme` | Choose the interface colour with a live preview; `/theme purple` or `/theme #ff8800` sets it directly (presets: blue, cyan, green, purple, pink, red, orange, amber, graphite). Saved in the configuration (`theme`) |
 | `/clear` | Clear the screen |
 | `/mouse` | Turn the mouse on or off (turn it off to select and copy text) |
 | `/language en` | Change the language (it, en, es, fr, de) |
@@ -249,11 +250,12 @@ The names below are shown in English, Spanish, French and German; in Italian the
 | `+` or `Tab` | "Add" menu |
 | `Ctrl+O` | File picker |
 | `Ctrl+K` | Folder picker |
+| `Ctrl+T` | Interface colour (↑↓ preview, Enter save, Esc cancel) |
 | `PgUp` / `PgDn`, mouse wheel | Scroll the results |
 | `↑` / `↓` | Previously typed commands |
 | `Esc` | Clear the line or close the menu |
 | `Ctrl+L` | Clear the screen |
-| `Ctrl+C` | Quit (with an empty line) |
+| `Ctrl+C` | Quit (with an empty line). On exit a summary lists every dangerous **and** suspicious file, plus analyses still running |
 
 ---
 

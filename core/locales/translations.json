@@ -15088,5 +15088,239 @@
   "No se pudo abrir el terminal: {x}",
   "Impossible d'ouvrir le terminal : {x}",
   "Terminal konnte nicht geöffnet werden: {x}"
+ ],
+ "{n} file pericoloso": [
+  "{n} dangerous file",
+  "{n} fichero peligroso",
+  "{n} fichier dangereux",
+  "{n} gefährliche Datei"
+ ],
+ "{n} file pericolosi": [
+  "{n} dangerous files",
+  "{n} ficheros peligrosos",
+  "{n} fichiers dangereux",
+  "{n} gefährliche Dateien"
+ ],
+ "{n} file sospetto": [
+  "{n} suspicious file",
+  "{n} fichero sospechoso",
+  "{n} fichier suspect",
+  "{n} verdächtige Datei"
+ ],
+ "{n} file sospetti": [
+  "{n} suspicious files",
+  "{n} ficheros sospechosos",
+  "{n} fichiers suspects",
+  "{n} verdächtige Dateien"
+ ],
+ "Nessun file pericoloso o sospetto": [
+  "No dangerous or suspicious files",
+  "Ningún fichero peligroso o sospechoso",
+  "Aucun fichier dangereux ou suspect",
+  "Keine gefährlichen oder verdächtigen Dateien"
+ ],
+ "Nessuna analisi completata": [
+  "No analysis completed",
+  "Ningún análisis completado",
+  "Aucune analyse terminée",
+  "Keine Analyse abgeschlossen"
+ ],
+ "Da controllare": [
+  "To check",
+  "Para revisar",
+  "À vérifier",
+  "Zu prüfen"
+ ],
+ "{n} file non analizzato (errore)": [
+  "{n} file not analyzed (error)",
+  "{n} fichero no analizado (error)",
+  "{n} fichier non analysé (erreur)",
+  "{n} Datei nicht analysiert (Fehler)"
+ ],
+ "{n} file non analizzati (errore)": [
+  "{n} files not analyzed (error)",
+  "{n} ficheros no analizados (error)",
+  "{n} fichiers non analysés (erreur)",
+  "{n} Dateien nicht analysiert (Fehler)"
+ ],
+ "{n} analisi interrotta alla chiusura": [
+  "{n} analysis interrupted on exit",
+  "{n} análisis interrumpido al cerrar",
+  "{n} analyse interrompue à la fermeture",
+  "{n} Analyse beim Beenden abgebrochen"
+ ],
+ "{n} analisi interrotte alla chiusura": [
+  "{n} analyses interrupted on exit",
+  "{n} análisis interrumpidos al cerrar",
+  "{n} analyses interrompues à la fermeture",
+  "{n} Analysen beim Beenden abgebrochen"
+ ],
+ "il risultato non è noto": [
+  "the result is unknown",
+  "el resultado es desconocido",
+  "le résultat est inconnu",
+  "das Ergebnis ist unbekannt"
+ ],
+ "Impossibile salvare il colore: {msg}": [
+  "Could not save the colour: {msg}",
+  "No se pudo guardar el color: {msg}",
+  "Impossible d'enregistrer la couleur : {msg}",
+  "Farbe konnte nicht gespeichert werden: {msg}"
+ ],
+ "Personalizzato": [
+  "Custom",
+  "Personalizado",
+  "Personnalisé",
+  "Benutzerdefiniert"
+ ],
+ "Colore impostato: {name}": [
+  "Colour set: {name}",
+  "Color establecido: {name}",
+  "Couleur définie : {name}",
+  "Farbe eingestellt: {name}"
+ ],
+ "Colore non valido: {v}. Usa un nome ({list}) o un codice #rrggbb": [
+  "Invalid colour: {v}. Use a name ({list}) or a #rrggbb code",
+  "Color no válido: {v}. Usa un nombre ({list}) o un código #rrggbb",
+  "Couleur non valide : {v}. Utilisez un nom ({list}) ou un code #rrggbb",
+  "Ungültige Farbe: {v}. Verwende einen Namen ({list}) oder einen #rrggbb-Code"
+ ],
+ "colore": [
+  "colour",
+  "color",
+  "couleur",
+  "Farbe"
+ ],
+ "scorri": [
+  "scroll",
+  "desplazar",
+  "défiler",
+  "scrollen"
+ ],
+ "esci": [
+  "quit",
+  "salir",
+  "quitter",
+  "beenden"
+ ],
+ "analizza": [
+  "analyze",
+  "analizar",
+  "analyser",
+  "analysieren"
+ ],
+ "nessun rischio": [
+  "no risk",
+  "sin riesgo",
+  "aucun risque",
+  "kein Risiko"
+ ],
+ "Sceglie il colore dell'interfaccia (anteprima dal vivo)": [
+  "Chooses the interface colour (live preview)",
+  "Elige el color de la interfaz (vista previa en vivo)",
+  "Choisit la couleur de l'interface (aperçu en direct)",
+  "Wählt die Farbe der Oberfläche (Live-Vorschau)"
+ ],
+ "Locale": [
+  "Local",
+  "Local",
+  "Local",
+  "Lokal"
+ ],
+ "Colore dell'interfaccia": [
+  "Interface colour",
+  "Color de la interfaz",
+  "Couleur de l'interface",
+  "Farbe der Oberfläche"
+ ],
+ "↑↓ anteprima · Invio salva · Esc annulla": [
+  "↑↓ preview · Enter save · Esc cancel",
+  "↑↓ vista previa · Intro guardar · Esc cancelar",
+  "↑↓ aperçu · Entrée enregistrer · Échap annuler",
+  "↑↓ Vorschau · Enter speichern · Esc abbrechen"
+ ],
+ "Altro colore: {cmd} #rrggbb": [
+  "Other colour: {cmd} #rrggbb",
+  "Otro color: {cmd} #rrggbb",
+  "Autre couleur : {cmd} #rrggbb",
+  "Andere Farbe: {cmd} #rrggbb"
+ ],
+ "Colore dell'interfaccia: {cmd} viola, oppure {cmd} #ff8800": [
+  "Interface colour: {cmd} purple, or {cmd} #ff8800",
+  "Color de la interfaz: {cmd} purple, o {cmd} #ff8800",
+  "Couleur de l'interface : {cmd} purple, ou {cmd} #ff8800",
+  "Farbe der Oberfläche: {cmd} purple oder {cmd} #ff8800"
+ ],
+ "Ciano": [
+  "Cyan",
+  "Cian",
+  "Cyan",
+  "Cyan"
+ ],
+ "Verde": [
+  "Green",
+  "Verde",
+  "Vert",
+  "Grün"
+ ],
+ "Rosa": [
+  "Pink",
+  "Rosa",
+  "Rose",
+  "Rosa"
+ ],
+ "Rosso": [
+  "Red",
+  "Rojo",
+  "Rouge",
+  "Rot"
+ ],
+ "Arancione": [
+  "Orange",
+  "Naranja",
+  "Orange",
+  "Orange"
+ ],
+ "Non aprirlo: spostalo nel cestino o in quarantena.": [
+  "Do not open it: move it to the trash or to quarantine.",
+  "No lo abras: muévelo a la papelera o a la cuarentena.",
+  "Ne l'ouvrez pas : déplacez-le dans la corbeille ou en quarantaine.",
+  "Nicht öffnen: in den Papierkorb oder in die Quarantäne verschieben."
+ ],
+ "Non aprirli: spostali nel cestino o in quarantena.": [
+  "Do not open them: move them to the trash or to quarantine.",
+  "No los abras: muévelos a la papelera o a la cuarentena.",
+  "Ne les ouvrez pas : déplacez-les dans la corbeille ou en quarantaine.",
+  "Nicht öffnen: in den Papierkorb oder in die Quarantäne verschieben."
+ ],
+ "Controllalo prima di aprirlo.": [
+  "Check it before opening it.",
+  "Revísalo antes de abrirlo.",
+  "Vérifiez-le avant de l'ouvrir.",
+  "Vor dem Öffnen prüfen."
+ ],
+ "Controllali prima di aprirli.": [
+  "Check them before opening them.",
+  "Revísalos antes de abrirlos.",
+  "Vérifiez-les avant de les ouvrir.",
+  "Vor dem Öffnen prüfen."
+ ],
+ "{n} sicuro": [
+  "{n} safe",
+  "{n} seguro",
+  "{n} sûr",
+  "{n} sicher"
+ ],
+ "{n} sospetto": [
+  "{n} suspicious",
+  "{n} sospechoso",
+  "{n} suspect",
+  "{n} verdächtig"
+ ],
+ "{n} malevolo": [
+  "{n} malicious",
+  "{n} malicioso",
+  "{n} malveillant",
+  "{n} bösartig"
  ]
 }

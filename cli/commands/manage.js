@@ -105,7 +105,7 @@ ${c.bold('gauntler config')} — ${t('configurazione in {path}', { path: config.
 
 ${c.bold(t('Chiavi'))}
   ${t('threshold, jobs, timeout, cache, passwords[], exclude[], disabled[], weights{}, allowlist[] (SHA-256 attendibili),\n  suppress[] (id segnalazioni, supporta *), yara[] (cartelle regole), online.virustotal, online.malwarebazaar, quarantineBelow,\n  limits.{maxEntryBytes,maxTotalBytes,maxRatio,ratioMinBytes,maxFiles,maxMemoryBytes} (limiti anti zip bomb)')}
-  language (it, en, es, fr, de)
+  language (it, en, es, fr, de) · theme (blu, ciano, verde, viola, rosa, rosso, arancio, ambra, grafite, #rrggbb)
 `;
   },
   async run(argv, { parse }) {
